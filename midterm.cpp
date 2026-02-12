@@ -148,3 +148,49 @@ void findexec(char* root, char* pattern, char* command[]){
     waitpid(pid2, NULL, 0);
     return;
 }
+
+
+/* There are artificial intelligence simulators for many games, including tic-tac-toe, checkers, chess,
+go, etc. Often, an AI improves by playing games against other simulators (or even against itself).
+For this problem, you will write a program, game_sim, that runs two game-playing programs and
+pits them against one another. Your simulator will pass STDOUT from the first program to STDIN of
+the second program, and vice-versa until both programs terminate. In other words, the first
+program will produce a move and print it to its STDOUT, and the second program will expect its
+STDIN to be the first move. Then the second program will print out its move to STDOUT, and the
+first program will expect it. This continues until the game terminates. The first game will be
+responsible for making the first move and will also be responsible for printing the output of the
+game to the terminal (to STDERR, which you can ignore). The way you will run the simulation
+will be as follows:
+./game_sim ./game_engine1 ./game_engine2 */
+
+int main(int argc, char **argv){
+    char* game_engine1 = argv[1]; // String
+    char* game_engine2 = argv[2]; // String
+
+    int fds12[2];
+    int fds21[2];
+    pipe2(fds12, O_CLOEXEC);
+    pipe2(fds21, O_CLOEXEC);
+
+    pid_t pid = fork();
+    if(pid == 0){
+        dup2(fds12[1], STDOUT_FILENO);
+        dup2(fds21[0], STDIN_FILENO);
+        // dup2(fds12[1], STDERR_FILENO); We don't need this ignore STDERR
+        char* args[] = {game_engine1, NULL}
+        execvp(args[0], args);
+    }
+    pid_t pid2 = fork();
+    if(pid2 == 0){
+        dup2(fds12[0], STDIN_FILENO);
+        dup2(fds21[1], STDOUT_FILENO);
+        char* args[] = {game_engine2, "p2", NULL};
+        execvp(args[0], args);
+    }
+
+    close(fds12[0]); close(fds12[1]);
+    close(fds21[0]); close(fds21[1]);
+
+    waitpid(pid, NULL, 0);
+    waitpid(pid2, NULL, 0);
+}
