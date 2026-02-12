@@ -83,3 +83,68 @@ static void duet(int incoming, char *one[], char *two[], int outgoing){
 
     }
 }
+
+/* mplement the full thyme.c program. Your implementation should execute the program being
+timed, wait for it to finish, and then print how long it took. (You may not use system,
+mysystem, popen, subprocess, or any other functions implemented in terms of fork,
+execvp, and so forth. You must explicitly call fork, execvp, etc. in the code you write.)*/
+
+int main(int argc, char *argv[]) {
+    timespec start;
+    timespec end;
+    clock_gettime(CLOCK_REALTIME, &start);
+    pid_t pid = fork();
+
+    if(pid == 0){ // We are in child process
+        execvp(argv[0], argv);
+        return;  // Just to be safe
+    }
+    // We are in parent process
+    waitpid(pid, NULL, 0);
+    clock_gettime(CLOCK_REALTIME, &end);
+    print_elapsed_time(&start, &end);
+}
+
+/* Implement the findexec function, which has the following prototype:
+void findexec(char *root, char *pattern, char *command[]);
+This findexec function runs two sister processes—the first running find and a second running
+xargs—such that the standard output of the first leads to the standard input of the second. The
+root and pattern parameters shape how the first process does its job, and command is a
+NULL-terminated vector of arguments that shape how the second process does its job. Restated,
+the root, pattern, and command parameters prompt findexec to do the same thing that the
+following command would have achieved in stsh:
+stsh> find root -name pattern -print | xargs command */
+
+void findexec(char* root, char* pattern, char* command[]){
+    int fds[2];
+    pipe2(fds, O_CLOEXEC);
+    pid_t pid = fork();
+    if (pid == 0) { 
+        dup2(fds[1], STDOUT_FILENO);
+        char* argv[6];
+        argv[0] = "find";
+        argv[1] = root;
+        argv[2] = "-name";
+        argv[3] = pattern;
+        argv[4] = "-print";
+        argv[5] = NULL;
+        execvp(argv[0], argv);
+    }
+    pid_t pid2 = fork();
+    if(pid2 == 0){
+        size_t count = countTokens(command);
+        char* new_argv[count + 2];
+        new_argv[0] = "xargs";
+        for (int i = 1; i < count; i++) {
+            new_argv[i + 1] = command[i];
+        }
+        new_argv[count + 1] = NULL;
+        dup2(fds[0], STDIN_FILENO);
+        execvp(new_argv[0], new_argv);
+    }
+    close(fds[0]);
+    close(fds[1]);
+    waitpid(pid, NULL, 0);
+    waitpid(pid2, NULL, 0);
+    return;
+}
