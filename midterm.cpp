@@ -194,3 +194,84 @@ int main(int argc, char **argv){
     waitpid(pid, NULL, 0);
     waitpid(pid2, NULL, 0);
 }
+
+
+void sleepsort(vector<int> numbers){
+    pid_t pidsArray[numbers.size()];
+    for (int i = 0; i < numbers.size(); i++){
+        pid_t pid = fork();
+        if(pid == 0){
+            sleep(numbers[i]);
+            cout << numbers[i] << endl;
+            exit(0);
+        }
+        pidsArray[i] = pid
+    }
+
+    for (int i = 0; i < numbers.size(); i++){
+        waitpid(pidsArray[i], NULL, 0);
+    }
+
+    return;
+
+}
+
+
+static void duet(int incoming, char *one[], char *two[], int outgoing){
+    int fds[2];
+    pipe2(fds, O_CLOEXEC);
+    pid_t pid = fork();
+    if(pid == 0){
+        dup2(fds[1], STDOUT_FILENO);
+        dup2(incoming, STDIN_FILENO);
+        close(incoming);
+        close(outgoing);
+        execvp(one[0], one);
+    }
+    pid_t pid2 = fork();
+    if(pid2 == 0) {
+        dup2(fds[0], STDIN_FILENO);
+        dup2(outgoing, STDOUT_FILENO);
+        close(incoming);
+        close(outgoing);
+        execvp(two[0], two);
+    }
+
+    close(fds[0]);
+    close(fds[1]);
+    close(incoming);
+    close(outgoing);
+    waitpid(pid, NULL, 0);
+    waitpid(pid2, NULL, 0);
+    return;
+}
+
+int read_line(int fd, char *buf, int buf_len) {
+    // reads up to and including a newline (or EOF) from fd
+    // replaces newline with null terminator
+    // only reads up to buf_len - 1 bytes
+    // @param fd: the file descriptor to read from
+    // @param buf: the buffer to populate
+    // @param buf_len: the size of the buffer
+    // @return: the number of bytes read, not including
+    //          the newline. Can be 0 if at end of file
+
+    int totalChars = 0;
+    while (totalChars != buf_len -1){
+        ssize_t bytesRead = read(fd, buf, 1);
+        if (bytesRead == 0) {
+            buf[totalChars + 1] = NULL;
+            return totalChars -1;
+        }
+        if (bytesRead == -1){
+            return -1; // Something went wrong
+        }
+        if(buf[totalChars] == '\n'){
+            buf[totalChars] = NULL;
+            return totalChars - 1;
+        }
+        totalChars++;
+    }
+    buf[totalChars + 1] = NULL;
+    return buf_len -1;
+}
